@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detector de bingo</title>
+<meta name="claude:search" content="Herramienta para jugar bingo con muchos cartones a la vez. Se marca cada balota en un tablero B-I-N-G-O y la página revisa todos los cartones, muestra cuántas casillas le faltan a cada uno y avisa con sonido cuando uno gana. Permite elegir o dibujar la figura de cada ronda y cargar cartones a mano.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#121417);--panel:light-dark(#ffffff,#1c1f24);--ink:light-dark(#17181b,#eef0f2);--mut:light-dark(#686a70,#9a9ea6);--line:light-dark(#e2dfd6,#2e333a);--soft:light-dark(#efede6,#262a30);--acc:#e4452b;--ok:#16a34a;--warn:#f59e0b;--B:#2563eb;--I:#dc2626;--N:#16a34a;--G:#d97706;--O:#7c3aed}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:20;background:#17181b;color:#fff}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px 0;max-width:1400px;margin:0 auto}
+.logo{display:flex;gap:3px}
+.logo span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px}
+#st{font-size:13px;opacity:.85;text-align:right}
+nav{display:flex;max-width:1400px;margin:0 auto;padding:0 6px}
+nav button{flex:1;background:none;border:0;color:#a9abb0;padding:12px 4px;font-weight:700;font-size:15px;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:var(--acc)}
+main{padding:12px;max-width:1400px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:22px;margin:0 0 4px;line-height:1.1}
+.rh{display:flex;align-items:center;gap:10px}.rh .btn{min-width:44px;font-size:20px}
+h3{font-size:17px;margin:14px 0 8px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:11px 14px;font-weight:700;font-size:15px;min-height:44px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.sm{padding:6px 10px;font-size:13px;min-height:34px}
+.btn.wide{width:100%}
+.btn.ghost{background:none;border-color:transparent;color:var(--mut)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row2>*{flex:1 1 140px}
+.note{background:light-dark(#fff7e0,#3a3117);border:1px solid light-dark(#f2d58a,#6b5823);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+</style>
+<header>
+  <div class="top">
+    <div class="logo"><span style="background:var(--B)">B</span><span style="background:var(--I)">I</span><span style="background:var(--N)">N</span><span style="background:var(--G)">G</span><span style="background:var(--O)">O</span></div>
+    <div id="st"></div>
+  </div>
+  <nav>
+    <button data-view="juego" class="on">Juego</button>
+    <button data-view="cartones">Cartones</button>
+    <button data-view="hist">Historial</button>
+  </nav>
+</header>
+
+<style>
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}
+.preset{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px}
+.preset small{color:var(--mut);font-size:12px;line-height:1.2;text-align:center}
+.preset.on{border-color:var(--acc);background:light-dark(#fff1ee,#3a1f1a)}
+.pv{display:grid;grid-template-columns:repeat(5,11px);gap:2px}
+.pv i{width:11px;height:11px;border-radius:2px;background:var(--soft)}
+.pv i.f{background:var(--ink)}
+.pv.sm{grid-template-columns:repeat(5,7px);gap:1px;display:inline-grid;vertical-align:middle}.pv.sm i{width:7px;height:7px}
+.editor{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:330px;margin:10px auto}
+.editor .h,.board .h,.entry .h{text-align:center;font-weight:900;font-size:20px;color:#fff;border-radius:8px;padding:3px 0}
+.editor button{aspect-ratio:1;border:2px solid var(--line);border-radius:8px;background:var(--panel);font-size:20px}
+.editor button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.layout{display:grid;gap:12px}
+@media(min-width:900px){.hud{position:static}.layout{grid-template-columns:minmax(330px,410px) minmax(0,1fr);align-items:start}.bw{position:sticky;top:96px;max-height:calc(100vh - 106px);overflow:auto}}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#quick{display:flex;gap:6px;margin:10px 0}
+#quick input{flex:1;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--panel);text-transform:uppercase}
+.lb{display:flex;gap:6px;flex-wrap:wrap;min-height:34px;align-items:center;margin-bottom:10px}
+.ball{border-radius:999px;padding:4px 10px;font-weight:800;color:#fff;font-size:14px}
+.ball.big{font-size:20px;padding:6px 14px}
+.near{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:14px;margin-top:8px;line-height:1.7}
+.nb{display:inline-block;background:var(--warn);color:#1a1100;border-radius:6px;padding:0 7px;font-weight:800;margin-right:2px}
+.hud{position:sticky;top:94px;z-index:15;padding:10px 12px;box-shadow:0 6px 14px -10px rgba(0,0,0,.35)}
+.hl1{display:flex;gap:10px;align-items:center}
+.hl1 .ball.big{font-size:26px;padding:8px 12px;min-width:76px;text-align:center}
+.figb{flex:1;display:flex;flex-direction:column;align-items:flex-start;background:none;border:0;padding:4px 0;text-align:left;font-size:15px;min-height:44px}
+.board button.hot{box-shadow:inset 0 0 0 3px var(--warn)}
+.dock{display:none}
+.bdg{background:var(--warn);color:#1a1100;border-radius:999px;padding:0 8px;font-size:13px;margin-left:4px}.bdg.g{background:var(--ok);color:#fff}
+@media(max-width:899px){.layout[data-pane=tablero] .pane-c,.layout[data-pane=cartones] .pane-t{display:none}
+ .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#17181b;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+ .dock button{flex:1;min-height:48px;border-radius:12px;border:0;background:#2c2e33;color:#d0d2d6;font-weight:800;font-size:16px}
+ .dock button.on{background:#fff;color:#17181b}
+ main{padding-bottom:90px}.startbar{position:sticky;bottom:8px;z-index:12;box-shadow:0 -4px 18px -8px rgba(0,0,0,.35)}}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.board button{height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:800;font-size:16px}
+.board button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.board button.last{box-shadow:0 0 0 3px var(--acc)}
+</style>
+<main>
+  <section id="v-juego"></section>
+  <section id="v-cartones" hidden></section>
+  <section id="v-hist" hidden></section>
+</main>
+
+<style>
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;flex:1 1 90px}
+.kpi b{display:block;font-size:26px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.w b{color:var(--warn)}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+.cc.n1{box-shadow:0 0 0 3px var(--warn);border-color:var(--warn)}
+.cc.n2{border-color:var(--warn)}
+.cc.win{box-shadow:0 0 0 4px var(--ok);border-color:var(--ok)}
+.cc.out{opacity:.5}
+.cch{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:6px}
+.cid{font-weight:900;font-size:18px}
+.cs{font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.mini div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border-radius:4px;background:var(--soft)}
+.mini .lh{aspect-ratio:auto;background:none;font-size:11px;font-weight:900;padding:1px 0}
+.mini.hp div:not(.lh){color:var(--mut);opacity:.75}
+.mini.hp div.p{opacity:1;color:var(--ink);background:var(--panel);box-shadow:inset 0 0 0 2px var(--ink)}
+.mini div.m:not(.p){background:light-dark(#d6d3ca,#3a3f47)}
+.mini.hp div.p.m{background:var(--ok);color:#fff;box-shadow:none}
+.mini:not(.hp) div.m{background:var(--ink);color:var(--bg)}
+.mini div.last{outline:2px solid var(--acc)}
+.mini.big div{font-size:18px}
+.cf{font-size:13px;margin-top:6px;min-height:18px}
+.cf b{font-size:15px}
+.tag{display:inline-block;background:var(--ok);color:#fff;border-radius:6px;padding:1px 7px;font-weight:800;font-size:12px}
+</style>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+#modal[hidden]{display:none}
+.mbox{background:var(--panel);border-radius:16px;padding:18px;width:100%;max-width:460px;margin:auto}
+.mbox.win{border:4px solid var(--ok)}
+.wt{font-size:44px;font-weight:900;text-align:center;color:var(--ok);line-height:1;letter-spacing:1px;animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.wcard{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.wid{font-size:30px;font-weight:900;text-align:center}
+.wser{text-align:center;font-size:17px;margin-bottom:8px}
+.entry{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:10px 0}
+.entry input{width:100%;text-align:center;font-size:18px;padding:8px 2px;border:2px solid var(--line);border-radius:8px;background:var(--panel)}
+.entry input.bad{border-color:var(--I)}
+.frm{display:flex;gap:8px}.frm label{flex:1;font-size:13px;color:var(--mut)}
+.frm input,textarea{width:100%;font-size:16px;padding:9px 10px;border:2px solid var(--line);border-radius:8px;background:var(--panel);margin-top:3px}
+textarea{min-height:110px;font-family:ui-monospace,monospace;font-size:13px}
+.err{color:var(--I);font-size:14px;margin:6px 0}
+.warn{color:light-dark(#9a6200,#f5b544);font-size:14px;margin:6px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#17181b;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;font-weight:600;max-width:90vw}
+#toast[hidden]{display:none}
+#toast button{background:#fff;color:#17181b;border:0;border-radius:8px;padding:6px 12px;font-weight:800;margin-left:8px}
+@media(max-width:899px){#toast{bottom:84px}}
+.hl{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+</style>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+{
+const L=['B','I','N','G','O'];
+const COL=['var(--B)','var(--I)','var(--N)','var(--G)','var(--O)'];
+const EMBED_VERSION='luher-2026-12-13-v1';
+const EMBEDDED_CARDS=[{"id":1,"serie":"A2627","cells":[5,18,36,51,65,8,25,39,56,67,3,21,null,58,70,4,23,35,57,71,15,22,41,59,74]},{"id":2,"serie":"A2628","cells":[13,16,41,59,67,14,28,45,55,73,15,20,null,50,75,4,18,38,48,68,8,26,37,56,63]},{"id":3,"serie":"A2629","cells":[7,28,35,58,70,12,29,39,47,74,11,30,null,46,66,3,21,36,57,72,8,25,40,53,69]},{"id":4,"serie":"A2630","cells":[10,27,43,58,74,8,30,41,48,69,7,21,null,47,73,12,25,40,56,63,14,20,32,46,72]},{"id":5,"serie":"A2631","cells":[9,21,42,52,61,1,22,43,53,71,12,30,null,46,74,6,16,33,56,63,7,29,40,59,75]},{"id":6,"serie":"A2632","cells":[4,23,44,47,74,12,16,45,56,63,7,25,null,57,66,3,20,42,46,69,1,28,36,50,73]},{"id":7,"serie":"A2633","cells":[8,20,40,55,61,7,19,43,47,66,9,25,null,52,74,11,22,44,49,70,12,18,35,48,73]},{"id":8,"serie":"A2634","cells":[3,25,43,57,70,11,18,42,58,73,10,28,null,60,66,12,23,45,50,71,7,16,37,46,72]},{"id":9,"serie":"A2635","cells":[10,17,35,56,64,13,29,31,57,65,5,25,null,50,74,4,27,39,55,63,15,18,33,51,70]},{"id":10,"serie":"A2636","cells":[15,26,32,46,69,4,27,42,54,71,14,19,null,57,66,5,30,40,59,61,3,29,34,47,70]},{"id":11,"serie":"A2637","cells":[14,19,45,56,61,9,18,42,50,72,12,24,null,54,64,5,17,41,48,73,11,20,40,60,62]},{"id":12,"serie":"A2638","cells":[3,16,33,52,62,1,22,36,48,70,2,17,null,53,63,14,26,34,54,61,4,28,45,50,68]},{"id":13,"serie":"A2639","cells":[12,21,33,52,68,10,27,36,58,75,15,16,null,50,73,2,26,41,47,65,7,28,43,55,74]},{"id":14,"serie":"A2640","cells":[15,28,41,56,70,10,24,44,47,62,11,16,null,51,63,3,23,35,48,68,4,27,32,53,66]},{"id":15,"serie":"A2641","cells":[1,30,33,48,66,14,24,42,53,62,11,16,null,51,70,15,28,45,60,74,3,26,44,47,61]},{"id":16,"serie":"A2642","cells":[15,19,31,57,73,12,27,36,59,70,3,29,null,52,74,11,24,45,47,68,4,21,41,50,72]},{"id":17,"serie":"A2643","cells":[12,22,43,58,72,11,27,32,47,75,1,19,null,50,61,2,30,41,54,64,4,29,42,60,65]},{"id":18,"serie":"A2644","cells":[14,26,33,55,69,4,17,39,52,63,15,16,null,59,72,2,24,36,56,68,12,25,43,48,75]},{"id":19,"serie":"A2645","cells":[1,21,38,46,64,13,27,41,54,67,12,20,null,52,75,10,19,33,50,71,5,22,42,59,74]}];
+
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const li=n=>Math.min(4,Math.floor((n-1)/15));
+const ball=n=>L[li(n)]+n;
+const ballH=(n,big)=>`<span class="ball${big?' big':''}" style="background:${COL[li(n)]}">${ball(n)}</span>`;
+
+const I=(r,c)=>r*5+c,R=[0,1,2,3,4];
+const row=r=>R.map(c=>I(r,c)),col=c=>R.map(r=>I(r,c));
+const D1=R.map(i=>I(i,i)),D2=R.map(i=>I(i,4-i));
+const U=(...a)=>[...new Set(a.flat())].sort((x,y)=>x-y);
+const ALL=[...Array(25).keys()];
+const PRESETS=[
+ {k:'linea',n:'Línea (cualquiera)',d:'Fila, columna o diagonal',m:[...R.map(row),...R.map(col),D1,D2]},
+ {k:'hor',n:'Línea horizontal',d:'Cualquier fila',m:R.map(row)},
+ {k:'ver',n:'Línea vertical',d:'Cualquier columna',m:R.map(col)},
+ {k:'dia',n:'Diagonal',d:'Cualquiera de las dos',m:[D1,D2]},
+ {k:'lleno',n:'Cartón lleno',m:[ALL]},
+ {k:'x',n:'X',m:[U(D1,D2)]},
+ {k:'l',n:'L',m:[U(col(0),row(4))]},
+ {k:'t',n:'T',m:[U(row(0),col(2))]},
+ {k:'n',n:'N',m:[U(col(0),col(4),D1)]},
+ {k:'u',n:'U',m:[U(col(0),col(4),row(4))]},
+ {k:'h',n:'H',m:[U(col(0),col(4),row(2))]},
+ {k:'z',n:'Z',m:[U(row(0),row(4),D2)]},
+ {k:'c',n:'C',m:[U(col(0),row(0),row(4))]},
+ {k:'e',n:'E',m:[U(col(0),row(0),row(2),row(4))]},
+ {k:'cruz',n:'Cruz +',m:[U(row(2),col(2))]},
+ {k:'esq',n:'4 esquinas',m:[[0,4,20,24]]},
+ {k:'marco',n:'Marco',m:[U(row(0),row(4),col(0),col(4))]}
+];
+
+function rng(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function demoCards(){const r=rng(2026),out=[];for(let id=1;id<=19;id++){const cells=Array(25);for(let c=0;c<5;c++){const p=[...Array(15)].map((_,i)=>c*15+i+1);for(let k=14;k>0;k--){const j=Math.floor(r()*(k+1));[p[k],p[j]]=[p[j],p[k]]}for(let q=0;q<5;q++)cells[I(q,c)]=p[q]}cells[12]=null;out.push({id,serie:'DEMO-'+String(id).padStart(3,'0'),cells})}return out}
+function fresh(total){return{round:1,total:total||11,phase:'setup',pattern:null,called:[],out:[],announced:[],history:[],custom:[]}}
+
+let cards,S;
+const prevVer=store.get('bb_ver',null);
+if(prevVer!==EMBED_VERSION){const old=prevVer&&!String(prevVer).startsWith('demo')?store.get('bb_cards',[])||[]:[];const emb=EMBEDDED_CARDS||demoCards();
+ const extra=old.filter(o=>!emb.some(e=>e.serie===o.serie||e.id===o.id));cards=emb.concat(extra);S=(prevVer&&!String(prevVer).startsWith('demo')&&store.get('bb_state',null))||fresh();store.set('bb_ver',EMBED_VERSION)}
+else{cards=store.get('bb_cards',null)||demoCards();S=store.get('bb_state',null)||fresh()}
+function save(){store.set('bb_state',S);store.set('bb_cards',cards)}
+save();
+
+let view='juego',pick=null,changing=false,filter='todos',pane='tablero',clean=false,newIds=[];
+
+const PUBLIC_URL='https://estebandido181.github.io/Bingo/';
+const b64e=t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))));
+const packCards=list=>list.map(c=>[c.id,c.serie,c.cells.map(v=>v==null?0:v).join('.')].join('~')).join('|');
+function unpackCards(t){return t.split('|').filter(Boolean).map(x=>{const[id,serie,cs]=x.split('~');const cells=cs.split('.').map(Number).map(v=>v||null);if(cells.length!==25||!Number.isInteger(+id))throw 0;return{id:+id,serie:serie||'',cells}})}
+function parseIncoming(txt){txt=txt.trim();const m=txt.match(/#c=([A-Za-z0-9_-]+)/);if(m)return unpackCards(b64d(m[1]));
+ const j=JSON.parse(txt);const arr=Array.isArray(j)?j:j.cards;if(!Array.isArray(arr)||!arr.length)throw 0;
+ if(!arr.every(c=>Number.isInteger(c.id)&&Array.isArray(c.cells)&&c.cells.length===25))throw 0;return arr.map(c=>({id:c.id,serie:String(c.serie??''),cells:c.cells.map(v=>v==null?null:+v)}))}
+const sameCard=(a,b)=>(a.serie&&a.serie===b.serie)||a.cells.join()===b.cells.join();
+function mergeCards(inc){let added=0,dup=0;for(const c of inc){if(cards.some(x=>sameCard(x,c))){dup++;continue}let id=c.id;if(cards.some(x=>x.id===id))id=cards.reduce((a,x)=>Math.max(a,x.id),0)+1;cards.push({...c,id});added++}save();render();checkWinners();return{added,dup}}
+function shareLink(list){return PUBLIC_URL+'#c='+b64e(packCards(list))}
+function evalCard(c,set,masks){let b=null;for(const m of masks){const miss=m.filter(i=>{const v=c.cells[i];return v!=null&&!set.has(v)});if(!b||miss.length<b.miss.length)b={m,miss}}return b}
+function results(){const set=new Set(S.called);return cards.map(c=>({c,out:S.out.includes(c.id),ev:S.pattern?evalCard(c,set,S.pattern.m):null}))}
+
+function pv(mask,sm){const s=new Set(mask||[]);return `<span class="pv${sm?' sm':''}">${ALL.map(i=>`<i class="${s.has(i)?'f':''}"></i>`).join('')}</span>`}
+function mini(c,set,mask,big){const ms=mask?new Set(mask):null,last=S.called[S.called.length-1];let h=`<div class="mini${ms?' hp':''}${big?' big':''}">`+L.map((l,i)=>`<div class="lh" style="color:${COL[i]}">${l}</div>`).join('');
+ for(let i=0;i<25;i++){const v=c.cells[i],cl=[];if(ms&&ms.has(i))cl.push('p');if(v==null||set.has(v))cl.push('m');if(v!=null&&v===last&&set.has(v))cl.push('last');h+=`<div class="${cl.join(' ')}">${v==null?'★':esc(v)}</div>`}
+ return h+'</div>'}
+
+function status(){const act=cards.length-S.out.length;$('#st').innerHTML=S.phase==='play'?`<b>Ronda ${S.round}</b> · ${S.called.length} balotas<br>${act} cartones en juego`:`<b>Ronda ${S.round}</b><br>eligiendo figura`;
+ document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('on',b.dataset.view===view);if(b.dataset.view==='cartones')b.textContent=`Cartones (${cards.length})`})}
+
+function render(){status();['juego','cartones','hist'].forEach(v=>$('#v-'+v).hidden=v!==view);
+ if(view==='juego')(S.phase==='setup'||changing?renderSetup:renderPlay)();
+ if(view==='cartones')renderCards();if(view==='hist')renderHist()}
+
+function renderSetup(){const sel=pick||(changing&&S.pattern?S.pattern.k:null);
+ const customOn=sel==='custom';
+ $('#v-juego').innerHTML=`<div class="panel"><h2 class="rh">${changing?'Cambiar figura':`<button class="btn sm" data-rd="-1" aria-label="Ronda anterior">−</button> Ronda ${S.round} <button class="btn sm" data-rd="1" aria-label="Ronda siguiente">+</button>`}</h2>
+ ${changing?'':'<button class="btn sm" data-gocards style="float:right">Ver mis cartones</button>'}<p class="muted" style="margin:4px 0 0">${changing?'Las balotas ya marcadas se conservan.':'Elige la figura de esta ronda. Las balotas arrancan desde cero. Con − y + corriges el número de ronda.'}</p>
+ ${EMBED_VERSION.startsWith('demo')?'<div class="note">Estás usando 19 cartones de prueba. Cuando lleguen las fotos se cambian por los tuyos.</div>':''}
+ <div class="presets">${PRESETS.map(p=>`<button class="preset${sel===p.k?' on':''}" data-preset="${p.k}">${pv(p.m[0])}<b>${p.n}</b>${p.d?`<small>${p.d}</small>`:''}</button>`).join('')}
+ <button class="preset${customOn?' on':''}" data-preset="custom">${pv(S.custom)}<b>Personalizada</b><small>Dibújala tú</small></button></div></div>
+ ${customOn?`<div class="panel"><h3 style="margin-top:0">Figura personalizada</h3><p class="muted" style="margin:0">Toca las casillas que hay que llenar para ganar. ★ es el centro libre.</p>
+ <div class="editor">${L.map((l,i)=>`<div class="h" style="background:${COL[i]}">${l}</div>`).join('')}${ALL.map(i=>`<button data-ed="${i}" class="${S.custom.includes(i)?'on':''}" aria-label="casilla ${i+1}">${i===12?'★':''}</button>`).join('')}</div>
+ <div class="row2"><button class="btn sm" data-edclear>Limpiar</button><button class="btn sm" data-edall>Llenar todo</button></div></div>`:''}
+ <div class="panel startbar"><div class="row2" style="margin:0">${changing?'<button class="btn" data-cancelchange>Cancelar</button>':''}<button class="btn pri" data-start ${sel&&(sel!=='custom'||S.custom.length)?'':'disabled style="opacity:.45"'}>${changing?'Aplicar figura':'Empezar ronda '+S.round}${sel?' · '+esc(sel==='custom'?'Personalizada':PRESETS.find(p=>p.k===sel).n):''}</button></div></div>`}
+
+function renderPlay(){const set=new Set(S.called),last=S.called[S.called.length-1];
+ const rs=results(),act=rs.filter(x=>!x.out);
+ act.sort((a,b)=>a.ev.miss.length-b.ev.miss.length||a.c.id-b.c.id);
+ const near1=act.filter(x=>x.ev.miss.length===1),n2=act.filter(x=>x.ev.miss.length===2).length,wins=act.filter(x=>x.ev.miss.length===0).length;
+ const hot=new Set(near1.map(x=>x.c.cells[x.ev.miss[0]]));
+ const shown=filter==='cerca'?act.filter(x=>x.ev.miss.length<=2):act;
+ const outs=rs.filter(x=>x.out);
+ let board=L.map((l,i)=>`<div class="h" style="background:${COL[i]}">${l}</div>`).join('');
+ for(let r=0;r<15;r++)for(let c=0;c<5;c++){const n=c*15+r+1;board+=`<button data-n="${n}" class="${set.has(n)?'on':''}${n===last?' last':''}${hot.has(n)&&!set.has(n)?' hot':''}" aria-label="${ball(n)}">${n}</button>`}
+ const card=x=>{const k=x.ev.miss.length;const cls=x.out?'out':k===0?'win':k===1?'n1':k===2?'n2':'';
+  const f=x.out?`<span class="tag">Ya ganó</span> <button class="btn sm" data-react="${x.c.id}">Reactivar</button>`:k===0?'<span class="tag">¡GANADOR!</span>':k<=3?`Falta${k>1?'n':''} ${k}: ${x.ev.miss.map(i=>`<b>${ball(x.c.cells[i])}</b>`).join(', ')}`:`Faltan ${k}`;
+  return `<div class="cc ${cls}"><div class="cch"><span class="cid">#${esc(x.c.id)}</span><span class="cs">${esc(x.c.serie)}</span></div>${mini(x.c,set,x.out||clean?null:x.ev.m)}<div class="cf">${f}</div></div>`};
+ const nearTxt=wins?`<b style="color:var(--ok)">¡Hay ${wins} cartón${wins>1?'es':''} ganador${wins>1?'es':''}!</b>`:near1.length?`<b>A 1 balota:</b> ${near1.map(x=>`<span class="nb">#${esc(x.c.id)} → ${ball(x.c.cells[x.ev.miss[0]])}</span>`).join(' ')}`:`<span class="muted">Ningún cartón a 1 balota${n2?` · ${n2} a 2`:''}.</span>`;
+ $('#v-juego').innerHTML=`<div class="panel hud">
+  <div class="hl1">${last?ballH(last,1):'<span class="ball big" style="background:var(--soft);color:var(--mut)">—</span>'}<button class="figb" data-change aria-label="Cambiar figura"><span><b>Ronda ${S.round}</b> · ${esc(S.pattern.n)}</span><span class="muted" style="font-size:12px">tocar para cambiar figura</span></button>${pv(S.pattern.m[0])}</div>
+  <div class="near">${nearTxt}</div></div>
+ <div class="layout" data-pane="${pane}"><div class="panel bw pane-t">
+  <form id="quick"><input id="qin" placeholder="Escribe la balota: 20" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Escribir balota"><button class="btn dark">Marcar</button></form>
+  <div class="lb">${S.called.length>1?S.called.slice(-7,-1).reverse().map(n=>ballH(n)).join(''):'<span class="muted" style="font-size:14px">Toca el número que cantaron. Si te equivocas, tócalo otra vez o usa Deshacer.</span>'}</div>
+  <div class="board">${board}</div>
+  <div class="row2"><button class="btn" data-undo ${S.called.length?'':'disabled'}>Deshacer última${last?' ('+ball(last)+')':''}</button><button class="btn pri" data-end>Terminar ronda</button></div>
+  ${hot.size?'<p class="muted" style="font-size:13px;margin:8px 0 0">Los números con borde amarillo completan un cartón.</p>':''}
+ </div><div class="pane-c">
+  <div class="sum"><div class="kpi"><b>${act.length}</b><span>en juego</span></div><div class="kpi w"><b>${near1.length}</b><span>a 1 balota</span></div><div class="kpi"><b>${n2}</b><span>a 2 balotas</span></div>${wins?`<div class="kpi" style="border-color:var(--ok)"><b style="color:var(--ok)">${wins}</b><span>ganador${wins>1?'es':''}</span></div>`:''}</div>
+  <div class="chips"><button data-filter="todos" class="${filter==='todos'?'on':''}">Todos</button><button data-filter="cerca" class="${filter==='cerca'?'on':''}">Cerca (≤2)</button><button data-clean class="${clean?'on':''}">${clean?'Ver figura':'En limpio'}</button></div>
+  <div class="cards">${shown.map(card).join('')||'<p class="muted">Ningún cartón a 2 balotas o menos todavía.</p>'}</div>
+  ${outs.length?`<h3>Fuera de juego</h3><div class="cards">${outs.map(card).join('')}</div>`:''}
+  <div class="row2"><button class="btn pri" data-end>Terminar ronda ${S.round}</button></div>
+ </div></div>
+ <div class="dock"><button data-pane="tablero" class="${pane==='tablero'?'on':''}">Tablero</button><button data-pane="cartones" class="${pane==='cartones'?'on':''}">Cartones${near1.length||wins?` <span class="bdg${wins?' g':''}">${wins||near1.length}</span>`:''}</button></div>`;
+ const q=$('#qin');if(q&&matchMedia('(min-width:900px)').matches)q.focus()}
+
+function renderCards(){$('#v-cartones').innerHTML=`<div class="panel"><div class="pbar"><h2>Mis cartones (${cards.length})</h2><button class="btn pri" data-new>+ Agregar cartón</button></div>
+ ${EMBED_VERSION.startsWith('demo')?'<div class="note">Estos son 19 cartones de prueba con números al azar.</div>':''}
+ <div class="cards" style="margin-top:10px">${cards.slice().sort((a,b)=>a.id-b.id).map(c=>`<div class="cc"><div class="cch"><span class="cid">#${esc(c.id)}</span><span class="cs">${esc(c.serie)}</span></div>${mini(c,new Set(),null)}<div class="row2" style="margin-top:6px"><button class="btn sm" data-edit="${c.id}">Editar</button><button class="btn sm ghost" data-del="${c.id}">Borrar</button></div></div>`).join('')}</div></div>
+ <div class="panel"><h2>Ajustes</h2>
+ <h3>Compartir cartones con otra persona</h3><p class="muted" style="margin:0 0 8px;font-size:14px">Cada celular guarda sus propios cartones. Envía este enlace por WhatsApp: al abrirlo, los cartones que falten se agregan solos y no se borra nada.</p>
+ <div class="row2" style="margin-top:0"><a class="btn pri" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Cartones del bingo: '+shareLink(cards))}">Enviar por WhatsApp</a><button class="btn" data-copylink>Copiar enlace</button></div>
+ <input id="exp" readonly value="${esc(shareLink(cards))}" style="width:100%;margin-top:8px;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--soft)">
+ <h3>Recibir cartones</h3><p class="muted" style="margin:0 0 6px;font-size:14px">Si te mandaron un enlace o un texto, pégalo aquí. Los repetidos se ignoran.</p><textarea id="imp" placeholder='Pega aquí el enlace o el texto'></textarea>
+ <div class="row2"><button class="btn dark" data-import>Agregar los que falten</button><button class="btn sm ghost" data-replace>Reemplazar todos</button></div>
+ <h3>Reiniciar</h3><button class="btn sm" data-reset>Reiniciar juego desde la ronda 1</button> <span class="muted" style="font-size:13px">Conserva los cartones.</span></div>`}
+
+function renderHist(){const h=S.history;$('#v-hist').innerHTML=`<div class="panel"><h2>Historial</h2><p class="muted" style="margin:4px 0 8px">Ronda actual: ${S.round}. Las rondas no tienen límite.</p>
+ ${h.length?h.slice().reverse().map(e=>`<div class="hl"><div><b>Ronda ${e.round}</b> · ${esc(e.pattern)}<br><span class="muted" style="font-size:14px">Cartón #${esc(e.id)} · Serie ${esc(e.serie)}</span></div><div style="text-align:right">${e.ball?ballH(e.ball):''}<br><span class="muted" style="font-size:13px">${e.count} balotas</span></div></div>`).join(''):'<p class="muted">Ningún cartón ha ganado todavía.</p>'}</div>`}
+
+/* toast / modal */
+let tt,tAct=null;function toast(t,lbl,fn){const e=$('#toast');e.innerHTML=esc(t)+(lbl?` <button data-tact>${esc(lbl)}</button>`:'');tAct=fn||null;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{e.hidden=true;tAct=null},lbl?4000:2200)}
+function openModal(html,win){const m=$('#modal');m.innerHTML=`<div class="mbox${win?' win':''}" role="dialog" aria-modal="true">${html}</div>`;m.hidden=false}
+function closeModal(){$('#modal').hidden=true;$('#modal').innerHTML=''}
+let pendingConfirm=null;
+function ask(text,ok,cb){pendingConfirm=cb;openModal(`<p style="font-size:17px;margin:0 0 6px">${text}</p><div class="row2"><button class="btn" data-mclose>Cancelar</button><button class="btn pri" data-mok>${ok}</button></div>`)}
+
+/* alarma */
+let actx;
+function alarm(){try{navigator.vibrate&&navigator.vibrate([400,120,400,120,900])}catch(e){}
+ try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume();const t=actx.currentTime;
+ [[784,0],[988,.16],[1175,.32],[1568,.5],[1175,.8],[1568,.96]].forEach(([f,d],i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.22,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+(i===5?.6:.15));o.connect(g);g.connect(actx.destination);o.start(t+d);o.stop(t+d+.7)})}catch(e){}}
+
+let wl=null;async function wake(){try{if(S.phase==='play'&&'wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+function checkWinners(){if(S.phase!=='play')return;const w=results().filter(x=>!x.out&&x.ev.miss.length===0).map(x=>x.c.id);
+ S.announced=S.announced.filter(id=>w.includes(id));const nw=w.filter(id=>!S.announced.includes(id));
+ if(nw.length){S.announced.push(...nw);save();alarm();showWinners(nw)}}
+function showWinners(ids){const set=new Set(S.called),last=S.called[S.called.length-1];
+ openModal(`<div class="wt">¡BINGO!</div><p class="muted" style="text-align:center;margin:8px 0 0">Ronda ${S.round} · ${esc(S.pattern.n)} · con la balota ${last?ballH(last):''}</p>`+
+ ids.map(id=>{const c=cards.find(x=>x.id===id),ev=evalCard(c,set,S.pattern.m);return `<div class="wcard" data-wc="${id}"><div class="wid">Cartón #${esc(c.id)}</div><div class="wser">Serie: <b>${esc(c.serie||'—')}</b></div>${mini(c,set,ev.m,1)}
+ <div class="row2"><button class="btn pri" data-wout="${id}">Ganó · dejar fuera</button><button class="btn" data-wkeep="${id}">Ganó · sigue jugando</button></div><button class="btn sm ghost wide" data-wfalse="${id}">Fue un error, cerrar sin registrar</button></div>`}).join(''),true)}
+function resolveWin(id,mode){const c=cards.find(x=>x.id===id);if(mode!=='false'&&c&&!S.history.some(e=>e.round===S.round&&e.id===id))S.history.push({round:S.round,pattern:S.pattern.n,id,serie:c.serie||'—',ball:S.called[S.called.length-1]||null,count:S.called.length});
+ if(mode==='out'&&!S.out.includes(id))S.out.push(id);save();const el=document.querySelector(`[data-wc="${id}"]`);el&&el.remove();if(!document.querySelector('[data-wc]'))closeModal();render()}
+
+function mark(n){if(S.phase!=='play'){toast('Primero elige la figura y empieza la ronda');return}
+ try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+ const i=S.called.indexOf(n);if(i>=0){S.called.splice(i,1);save();render();toast('Desmarcaste '+ball(n),'Deshacer',()=>{if(!S.called.includes(n)){S.called.splice(i,0,n);save();render();checkWinners()}});return}
+ S.called.push(n);save();render();checkWinners()}
+function parseBall(s){s=s.trim().toUpperCase().replace(/[\s-]+/g,'');const m=s.match(/^([BINGO])?(\d{1,2})$/);if(!m)return{err:'Escribe algo como I20 o 20'};const n=+m[2];if(n<1||n>75)return{err:'La balota va del 1 al 75'};if(m[1]&&m[1]!==L[li(n)])return{err:`${m[1]}${n} no existe: el ${n} va con la ${L[li(n)]}`};return{n}}
+
+/* editor de cartón */
+let editId=null;
+function cardForm(c){editId=c?c.id:null;const nextId=cards.reduce((a,x)=>Math.max(a,x.id),0)+1;
+ openModal(`<h2>${c?'Editar cartón #'+esc(c.id):'Nuevo cartón'}</h2>
+ <div class="frm" style="margin-top:8px"><label>Número (ID)<input id="fid" type="number" inputmode="numeric" value="${c?c.id:nextId}"></label><label>Serie / referencia<input id="fser" value="${esc(c?c.serie:'')}"></label></div>
+ <div class="entry">${L.map((l,i)=>`<div class="h" style="background:${COL[i]}">${l}</div>`).join('')}${ALL.map(i=>`<input data-cell="${i}" type="number" inputmode="numeric" enterkeyhint="next" ${i===12?'placeholder="★"':''} value="${c&&c.cells[i]!=null?c.cells[i]:''}" aria-label="${L[i%5]} fila ${Math.floor(i/5)+1}">`).join('')}</div>
+ <p class="muted" style="font-size:13px;margin:0">Llena columna por columna (Enter pasa a la siguiente casilla hacia abajo). Deja el centro vacío si es libre.</p><div id="fmsg"></div>
+ <div class="row2"><button class="btn" data-mclose>Cancelar</button><button class="btn pri" data-savecard>Guardar</button></div>`);
+ const f=document.querySelector('[data-cell="0"]');f&&f.focus()}
+const ORDER=[];for(let c=0;c<5;c++)for(let r=0;r<5;r++)ORDER.push(I(r,c));
+function saveCard(force){const id=+$('#fid').value,serie=$('#fser').value.trim(),errs=[],warns=[];
+ if(!Number.isInteger(id)||id<1)errs.push('El número (ID) debe ser un entero positivo.');
+ if(cards.some(x=>x.id===id&&x.id!==editId))errs.push(`Ya existe un cartón #${id}.`);
+ const cells=Array(25),seen={};document.querySelectorAll('[data-cell]').forEach(inp=>{const i=+inp.dataset.cell,v=inp.value.trim();inp.classList.remove('bad');
+  if(v===''){if(i===12){cells[i]=null;return}inp.classList.add('bad');errs.push('Hay casillas vacías.');return}
+  const n=+v;if(!Number.isInteger(n)||n<1||n>75){inp.classList.add('bad');errs.push(`${v} no es válido (1 a 75).`);return}
+  if(seen[n]){inp.classList.add('bad');errs.push(`El ${n} está repetido.`)}seen[n]=1;cells[i]=n;if(li(n)!==i%5)warns.push(`El ${n} está en la columna ${L[i%5]} (normalmente va en la ${L[li(n)]}).`)});
+ const msg=$('#fmsg');if(errs.length){msg.innerHTML=`<div class="err">${[...new Set(errs)].map(esc).join('<br>')}</div>`;return}
+ if(warns.length&&!force){msg.innerHTML=`<div class="warn">${warns.map(esc).join('<br>')}</div><button class="btn sm" data-savecard-force>Guardar de todas formas</button>`;return}
+ const c={id,serie,cells};if(editId!=null){const k=cards.findIndex(x=>x.id===editId);cards[k]=c;if(editId!==id){S.out=S.out.map(x=>x===editId?id:x);S.announced=S.announced.filter(x=>x!==editId)}}else cards.push(c);
+ save();closeModal();toast('Cartón #'+id+' guardado');render();checkWinners()}
+
+/* eventos */
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.view){view=d.view;render();scrollTo(0,0);return}
+ if(d.preset){pick=d.preset;render();return}
+ if(d.ed!=null){const i=+d.ed,k=S.custom.indexOf(i);k>=0?S.custom.splice(k,1):S.custom.push(i);S.custom.sort((a,b)=>a-b);pick='custom';save();render();return}
+ if('edclear' in d){S.custom=[];save();render();return}
+ if('edall' in d){S.custom=ALL.slice();save();render();return}
+ if('start' in d){const sel=pick||(changing&&S.pattern?S.pattern.k:null);if(!sel)return;
+  const p=sel==='custom'?{k:'custom',n:'Personalizada',m:[S.custom.slice()]}:(({k,n,m})=>({k,n,m}))(PRESETS.find(x=>x.k===sel));
+  if(sel==='custom'&&!S.custom.length)return;S.pattern=p;
+  if(!changing){S.phase='play';S.called=[];S.announced=[]}
+  changing=false;pick=null;save();render();wake();checkWinners();return}
+ if('change' in d){changing=true;pick=null;render();scrollTo(0,0);return}
+ if('cancelchange' in d){changing=false;pick=null;render();return}
+ if(d.n){mark(+d.n);return}
+ if(d.pane){pane=d.pane;render();scrollTo(0,0);return}
+ if(d.rd){S.round=Math.max(1,S.round+(+d.rd));save();render();return}
+ if('tact' in d){const f=tAct;tAct=null;$('#toast').hidden=true;f&&f();return}
+ if('undo' in d){const n=S.called.pop();save();render();n&&toast('Desmarcada '+ball(n),'Volver a marcar',()=>{if(!S.called.includes(n)){S.called.push(n);save();render();checkWinners()}});return}
+ if(d.filter){filter=d.filter;render();return}
+ if('clean' in d){clean=!clean;render();return}
+ if('gocards' in d){view='cartones';render();scrollTo(0,0);return}
+ if('end' in d){ask(`¿Terminar la ronda ${S.round}? Se borran todas las balotas marcadas y pasas a la ronda ${S.round+1}.`,'Terminar ronda',()=>{S.round++;S.phase='setup';pane='tablero';S.called=[];S.announced=[];S.pattern=null;save();render();scrollTo(0,0)});return}
+ if(d.react){S.out=S.out.filter(x=>x!==+d.react);save();render();checkWinners();return}
+ if(d.wout){resolveWin(+d.wout,'out');return}
+ if(d.wkeep){resolveWin(+d.wkeep,'keep');return}
+ if(d.wfalse){resolveWin(+d.wfalse,'false');return}
+ if('mclose' in d){pendingConfirm=null;closeModal();return}
+ if('mok' in d){const f=pendingConfirm;pendingConfirm=null;closeModal();f&&f();return}
+ if('new' in d){cardForm(null);return}
+ if(d.edit){cardForm(cards.find(x=>x.id===+d.edit));return}
+ if(d.del){ask(`¿Borrar el cartón #${esc(d.del)}?`,'Borrar',()=>{cards=cards.filter(x=>x.id!==+d.del);S.out=S.out.filter(x=>x!==+d.del);save();render()});return}
+ if('savecard' in d){saveCard(false);return}
+ if('savecardForce' in d){saveCard(true);return}
+ if('copylink' in d){const t=$('#exp');try{navigator.clipboard.writeText(t.value).then(()=>toast('Copiado'),()=>{t.select();toast('Selecciona y copia el texto')})}catch(err){t.select();toast('Selecciona y copia el texto')}return}
+ if('import' in d){let inc;try{inc=parseIncoming($('#imp').value)}catch(err){toast('El enlace o texto no es válido');return}const r=mergeCards(inc);toast(r.added?`${r.added>1?'Se agregaron':'Se agregó'} ${r.added} cartón${r.added>1?'es':''}${r.dup?` (${r.dup} ya estaba${r.dup>1?'n':''})`:''}`:'No había cartones nuevos');return}
+ if('replace' in d){let inc;try{inc=parseIncoming($('#imp').value)}catch(err){toast('El enlace o texto no es válido');return}
+  ask(`¿Borrar tus ${cards.length} cartones y dejar solo los ${inc.length} recibidos?`,'Reemplazar',()=>{cards=inc;S.out=[];S.announced=[];save();render();toast('Cartones reemplazados')});return}
+ if('reset' in d){ask('¿Reiniciar desde la ronda 1? Se borran el historial y las balotas. Los cartones se conservan.','Reiniciar',()=>{S=fresh(S.total);save();render()});return}
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='quick')return;e.preventDefault();const q=$('#qin'),r=parseBall(q.value);
+ if(r.err){toast(r.err);return}if(S.called.includes(r.n)){toast(ball(r.n)+' ya estaba marcada');q.value='';return}q.value='';mark(r.n)});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.dataset&&t.dataset.cell!=null){e.preventDefault();const k=ORDER.indexOf(+t.dataset.cell);const nx=document.querySelector(`[data-cell="${ORDER[k+1]}"]`);nx?nx.focus():saveCard(false)}
+ if(e.key==='Escape'&&!$('#modal').hidden&&!document.querySelector('[data-wc]')){pendingConfirm=null;closeModal()}});
+
+render();wake();
+try{const m=location.hash.match(/^#c=([A-Za-z0-9_-]+)/);if(m){const inc=unpackCards(b64d(m[1]));history.replaceState(null,'',location.pathname);const nw=inc.filter(c=>!cards.some(x=>sameCard(x,c)));
+ if(nw.length)ask(`Te compartieron ${inc.length} cartones. ¿Agregar ${nw.length>1?'los '+nw.length+' que no tienes':'el que no tienes'}? (${nw.map(c=>esc(c.serie||'#'+c.id)).join(', ')})`,'Agregar',()=>{const r=mergeCards(nw);toast(r.added>1?`Se agregaron ${r.added} cartones`:'Se agregó 1 cartón')});else toast('Ya tienes todos los cartones de ese enlace')}}catch(e){}
+}
+</script>
+</body>
+</html>
